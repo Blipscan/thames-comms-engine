@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thames Club Communications Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy: #1a2744; --navy-light: #2a3d5c; --cream: #f5f0e8;
+  --gold: #c9a84c; --gold-dark: #a8893d; --red: #c0392b; --green: #27ae60;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Inter','Helvetica Neue',sans-serif; background:linear-gradient(135deg,var(--navy) 0%,#0f1a2e 100%); color:var(--cream); min-height:100vh; }
+.serif { font-family:'Cormorant Garamond',Georgia,serif; }
+
+/* Layout */
+.header { text-align:center; padding:32px 20px 24px; border-bottom:1px solid rgba(201,168,76,0.2); }
+.header h1 { font-size:28px; font-weight:500; margin:4px 0; }
+.container { max-width:860px; margin:0 auto; padding:24px 20px 60px; }
+
+/* Cards */
+.card { background:rgba(42,61,92,0.53); border:1px solid rgba(201,168,76,0.13); border-radius:8px; padding:18px; margin-bottom:14px; }
+
+/* Buttons */
+.btn { display:inline-block; padding:10px 24px; border-radius:4px; font-size:14px; font-weight:600; font-family:'Inter',sans-serif; cursor:pointer; border:none; transition:all 0.2s; }
+.btn:disabled { opacity:0.5; cursor:not-allowed; }
+.btn-gold { background:var(--gold); color:var(--navy); }
+.btn-gold:hover:not(:disabled) { background:var(--gold-dark); }
+.btn-outline { background:transparent; color:var(--gold); border:1px solid var(--gold); }
+.btn-outline:hover:not(:disabled) { background:rgba(201,168,76,0.1); }
+.btn-sm { padding:7px 14px; font-size:13px; }
+
+/* Tabs */
+.tabs { display:flex; gap:2px; margin-bottom:20px; border-bottom:2px solid rgba(201,168,76,0.2); }
+.tab { padding:10px 20px; font-size:14px; cursor:pointer; border:none; background:transparent; color:rgba(245,240,232,0.5); font-family:'Inter',sans-serif; font-weight:500; border-bottom:2px solid transparent; margin-bottom:-2px; transition:all 0.2s; }
+.tab:hover { color:var(--cream); }
+.tab.active { color:var(--gold); border-bottom-color:var(--gold); }
+
+/* Forms */
+input[type=password], textarea, input[type=text], select {
+  width:100%; padding:10px 12px; border:1px solid rgba(201,168,76,0.3); border-radius:4px;
+  background:rgba(26,39,68,0.8); color:var(--cream); font-size:14px; font-family:'Inter',sans-serif;
+}
+input:focus, textarea:focus, select:focus { outline:none; border-color:var(--gold); }
+textarea { resize:vertical; min-height:60px; }
+label { display:block; font-size:12px; color:var(--gold); margin-bottom:4px; font-weight:500; }
+.field { margin-bottom:12px; }
+.field-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.field-row-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+
+/* Audit */
+.audit-pass { color:var(--green); font-size:13px; }
+.audit-fail { color:var(--red); font-size:13px; }
+.audit-badge { display:inline-block; padding:3px 8px; border-radius:10px; font-size:11px; font-weight:600; }
+.badge-ok { background:rgba(39,174,96,0.15); color:var(--green); }
+.badge-warn { background:rgba(192,57,43,0.15); color:var(--red); }
+
+/* Event list */
+.ev-card { border-left:3px solid var(--gold); }
+.ev-card.flagged { border-left-color:var(--red); }
+.ev-header { display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+.ev-detail { display:none; padding-top:14px; border-top:1px solid rgba(201,168,76,0.1); margin-top:12px; }
+.ev-detail.open { display:block; }
+
+/* Preview */
+#preview-wrap canvas { max-width:100%; height:auto; border-radius:4px; }
+
+.hidden { display:none !important; }
+.mt-8 { margin-top:8px; } .mt-16 { margin-top:16px; } .mt-20 { margin-top:20px; }
+.mb-8 { margin-bottom:8px; } .mb-16 { margin-bottom:16px; }
+.text-sm { font-size:13px; } .text-xs { font-size:12px; }
+.opacity-60 { opacity:0.6; }
+.flex { display:flex; } .flex-between { display:flex; justify-content:space-between; align-items:center; }
+.gap-8 { gap:8px; } .gap-12 { gap:12px; }
+.text-center { text-align:center; }
+.text-gold { color:var(--gold); }
+
+.error-msg { color:var(--red); background:rgba(192,57,43,0.13); padding:10px 14px; border-radius:6px; font-size:13px; margin-top:12px; }
+.spinner { animation:pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* Login */
+#login { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:80vh; padding:20px; }
+#login .box { background:rgba(42,61,92,0.6); border:1px solid rgba(201,168,76,0.2); border-radius:10px; padding:40px; text-align:center; max-width:380px; width:100%; }
+#login input { text-align:center; margin:16px 0; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="box">
+    <div class="serif text-gold" style="font-size:13px; letter-spacing:4px; text-transform:uppercase;">The Thames Club</div>
+    <h1 class="serif" style="font-size:26px; font-weight:500; margin:6px 0;">Communications Engine</h1>
+    <input type="password" id="pw" placeholder="Password" autocomplete="off">
+    <br><button class="btn btn-gold" onclick="doLogin()">Sign In</button>
+    <div id="login-err" class="error-msg hidden"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <div class="header">
+    <div class="serif text-gold" style="font-size:12px; letter-spacing:3px; text-transform:uppercase;">The Thames Club</div>
+    <h1 class="serif">Communications Engine</h1>
+    <p class="text-xs opacity-60">JSON-First Workflow • Est. 1869</p>
+  </div>
+  <div class="container">
+
+    <!-- STEP: Source -->
+    <div id="step-source">
+      <h2 class="serif mb-16" style="font-size:22px; font-weight:500;">Load Communications Plan</h2>
+      <div class="flex gap-12" style="flex-wrap:wrap;">
+        <div class="card" style="flex:1; min-width:250px; text-align:center; padding:30px;">
+          <div style="font-size:36px; opacity:0.4; margin-bottom:12px;">📷</div>
+          <div class="serif mb-8" style="font-size:18px;">Upload Photo</div>
+          <p class="text-xs opacity-60 mb-16">Snap your plan, Claude extracts the JSON</p>
+          <button class="btn btn-outline btn-sm" onclick="$('file-input').click()">Select Photo</button>
+          <input type="file" id="file-input" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto(this)">
+        </div>
+        <div class="card" style="flex:1; min-width:250px; text-align:center; padding:30px;">
+          <div style="font-size:36px; opacity:0.4; margin-bottom:12px;">📄</div>
+          <div class="serif mb-8" style="font-size:18px;">Paste JSON</div>
+          <p class="text-xs opacity-60 mb-16">Load a previously saved plan</p>
+          <button class="btn btn-outline btn-sm" onclick="showJSONPaste()">Paste JSON</button>
+        </div>
+      </div>
+      <div id="paste-area" class="hidden mt-16">
+        <textarea id="json-paste" rows="10" placeholder="Paste your JSON here..."></textarea>
+        <button class="btn btn-gold btn-sm mt-8" onclick="loadPastedJSON()">Load JSON</button>
+      </div>
+      <div id="photo-preview" class="hidden mt-16 text-center">
+        <img id="photo-img" style="max-width:100%; max-height:250px; border-radius:6px; border:1px solid rgba(201,168,76,0.2);">
+        <div class="mt-8"><button class="btn btn-gold" onclick="extractFromPhoto()">Extract to JSON</button></div>
+      </div>
+      <div id="extracting" class="hidden text-center mt-20">
+        <div class="spinner" style="font-size:28px;">⚙️</div>
+        <p class="serif mt-8">Reading your communications plan...</p>
+      </div>
+      <div id="source-err" class="error-msg hidden"></div>
+    </div>
+
+    <!-- STEP: Editor -->
+    <div id="step-editor" class="hidden">
+      <div class="flex-between mb-16">
+        <h2 class="serif" style="font-size:22px; font-weight:500;">Plan Editor</h2>
+        <div class="flex gap-8">
+          <button class="btn btn-outline btn-sm" onclick="downloadJSON()">⬇ Save JSON</button>
+          <button class="btn btn-outline btn-sm" onclick="resetToSource()">← New Plan</button>
+        </div>
+      </div>
+
+      <!-- Audit summary -->
+      <div id="audit-summary" class="card mb-16"></div>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('events')">Events (<span id="ev-count">0</span>)</button>
+        <button class="tab" onclick="switchTab('settings')">Settings</button>
+        <button class="tab" onclick="switchTab('render')">Render</button>
+      </div>
+
+      <!-- Events tab -->
+      <div id="tab-events"></div>
+
+      <!-- Settings tab -->
+      <div id="tab-settings" class="hidden">
+        <div class="card">
+          <label>Greeting</label>
+          <textarea id="ed-greeting" rows="3" onchange="updateField('greeting',this.value)"></textarea>
+        </div>
+        <div class="card mt-8">
+          <label>Closing</label>
+          <textarea id="ed-closing" rows="3" onchange="updateField('closing',this.value)"></textarea>
+        </div>
+        <div class="card mt-8">
+          <div class="serif mb-8" style="font-size:16px;">Recurring — Weekly League Bowling</div>
+          <div id="recurring-fields"></div>
+        </div>
+      </div>
+
+      <!-- Render tab -->
+      <div id="tab-render" class="hidden">
+        <div class="card">
+          <div class="serif mb-8" style="font-size:18px;">Full Season Blast</div>
+          <p class="text-xs opacity-60 mb-16">All months, bowling block, greeting & closing — one image.</p>
+          <button class="btn btn-gold" onclick="renderBlast()">Generate Blast PNG</button>
+        </div>
+
+        <div class="serif mt-20 mb-8" style="font-size:18px;">Monthly Newsletters</div>
+        <div id="month-render-cards"></div>
+
+        <div class="serif mt-20 mb-8" style="font-size:18px;">Individual Event Flyers</div>
+        <div id="flyer-render-cards"></div>
+
+        <!-- Preview -->
+        <div id="preview-section" class="hidden mt-20">
+          <div class="flex-between mb-8">
+            <h3 class="serif" style="font-size:18px;">Preview</h3>
+            <button class="btn btn-gold btn-sm" onclick="downloadPreview()">⬇ Download PNG</button>
+          </div>
+          <div id="preview-loading" class="hidden text-center" style="padding:30px;">
+            <div class="spinner">⚙️</div>
+            <p class="text-sm mt-8" id="preview-msg">Rendering...</p>
+          </div>
+          <div id="preview-wrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="global-err" class="error-msg hidden"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+let planData = null;
+let auditResults = [];
+let imageB64 = null;
+let currentCanvas = null;
+let currentTitle = "";
+
+const $ = id => document.getElementById(id);
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MNAMES = ["","January","February","March","April","May","June","July","August","September","October","November","December"];
+
+// ═══════════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════════
+async function checkAuth() {
+  try { const r = await fetch("/api/auth-check"); if(r.ok) showApp(); else showLogin(); } catch { showLogin(); }
+}
+function showLogin() { $("login").classList.remove("hidden"); $("app").classList.add("hidden"); }
+function showApp() { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); }
+async function doLogin() {
+  const r = await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("pw").value})});
+  if(r.ok) showApp(); else { $("login-err").textContent="Incorrect password"; $("login-err").classList.remove("hidden"); }
+}
+$("pw").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin()});
+
+// ═══════════════════════════════════════════
+//  SOURCE: Photo upload
+// ═══════════════════════════════════════════
+function handlePhoto(input) {
+  const file = input.files?.[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    imageB64 = e.target.result;
+    $("photo-img").src = imageB64;
+    $("photo-preview").classList.remove("hidden");
+    $("paste-area").classList.add("hidden");
+  };
+  reader.readAsDataURL(file);
+}
+
+async function extractFromPhoto() {
+  if(!imageB64) return;
+  $("photo-preview").classList.add("hidden");
+  $("extracting").classList.remove("hidden");
+  $("source-err").classList.add("hidden");
+  try {
+    const r = await fetch("/api/extract",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({imageData:imageB64})});
+    const d = await r.json();
+    if(d.error) throw new Error(d.error);
+    const json = JSON.parse(d.text.replace(/```json\s*/g,"").replace(/```/g,"").trim());
+    planData = json;
+    runAudit();
+    enterEditor();
+  } catch(err) {
+    $("source-err").textContent = "Extraction failed: "+err.message;
+    $("source-err").classList.remove("hidden");
+    $("extracting").classList.add("hidden");
+    $("photo-preview").classList.remove("hidden");
+  }
+}
+
+function showJSONPaste() { $("paste-area").classList.toggle("hidden"); $("photo-preview").classList.add("hidden"); }
+function loadPastedJSON() {
+  try {
+    planData = JSON.parse($("json-paste").value.trim());
+    runAudit();
+    enterEditor();
+  } catch(e) { $("source-err").textContent="Invalid JSON: "+e.message; $("source-err").classList.remove("hidden"); }
+}
+
+function resetToSource() {
+  planData=null; auditResults=[]; imageB64=null; currentCanvas=null;
+  $("step-source").classList.remove("hidden");
+  $("step-editor").classList.add("hidden");
+  $("extracting").classList.add("hidden");
+  $("photo-preview").classList.add("hidden");
+  $("paste-area").classList.add("hidden");
+  $("file-input").value="";
+}
+
+// ═══════════════════════════════════════════
+//  AUDIT
+// ═══════════════════════════════════════════
+function getDOW(dateStr) {
+  try { const d=new Date(dateStr+"T12:00:00"); return isNaN(d)?null:DAYS[d.getDay()]; } catch{return null;}
+}
+
+function auditEvent(ev) {
+  const issues=[];
+  if(!ev.name) issues.push("Missing name");
+  if(!ev.date) { issues.push("Missing date"); }
+  else {
+    const actual=getDOW(ev.date);
+    if(!actual) issues.push("Invalid date: "+ev.date);
+    else if(ev.dayOfWeek && !ev.dayOfWeek.includes("-") && ev.dayOfWeek.toLowerCase()!==actual.toLowerCase())
+      issues.push("Day mismatch: says "+ev.dayOfWeek+" but "+ev.date+" is "+actual);
+    if(ev.month) { const m=new Date(ev.date+"T12:00:00").getMonth()+1; if(m!==ev.month) issues.push("Month field ("+ev.month+") doesn't match date (month "+m+")"); }
+  }
+  if(!ev.time) issues.push("No time");
+  if(ev.announcement_date && ev.date && ev.announcement_date > ev.date) issues.push("Announcement after event");
+  if(ev.reminder_date && ev.date && ev.reminder_date > ev.date) issues.push("Reminder after event");
+  return issues;
+}
+
+function runAudit() {
+  if(!planData?.events) return;
+  auditResults = planData.events.map((ev,i) => ({index:i, issues:auditEvent(ev), actualDay:ev.date?getDOW(ev.date):null}));
+}
+
+// ═══════════════════════════════════════════
+//  EDITOR
+// ═══════════════════════════════════════════
+function enterEditor() {
+  $("step-source").classList.add("hidden");
+  $("extracting").classList.add("hidden");
+  $("step-editor").classList.remove("hidden");
+  renderAuditSummary();
+  renderEventsList();
+  renderSettings();
+  renderRenderTab();
+  switchTab("events");
+}
+
+function switchTab(name) {
+  ["events","settings","render"].forEach(t => {
+    $("tab-"+t).classList.toggle("hidden", t!==name);
+    document.querySelectorAll(".tab").forEach(el => el.classList.toggle("active", el.textContent.toLowerCase().startsWith(name.slice(0,3))));
+  });
+  if(name==="render") renderRenderTab();
+}
+
+function renderAuditSummary() {
+  const total = planData.events.length;
+  const flagged = auditResults.filter(a=>a.issues.length>0).length;
+  $("ev-count").textContent = total;
+  $("audit-summary").innerHTML = flagged === 0
+    ? '<span class="audit-badge badge-ok">✓ ALL '+total+' EVENTS PASS AUDIT</span>'
+    : '<span class="audit-badge badge-warn">⚠ '+flagged+' of '+total+' events flagged</span>';
+}
+
+function renderEventsList() {
+  const el = $("tab-events");
+  let html = "";
+  planData.events.forEach((ev,i) => {
+    const a = auditResults[i] || {issues:[],actualDay:""};
+    const flagged = a.issues.length > 0;
+    const dow = a.actualDay || ev.dayOfWeek || "";
+    const meta = [dow, ev.date, ev.time, ev.place, ev.price].filter(Boolean).join(" • ");
+    html += '<div class="card ev-card'+(flagged?" flagged":"")+'" id="ev-card-'+i+'">';
+    html += '<div class="ev-header" onclick="toggleEvent('+i+')">';
+    html += '<div><div class="serif" style="font-size:17px;font-weight:600;">'+esc(ev.name||"Unnamed")+'</div>';
+    html += '<div class="text-xs text-gold mt-8">'+esc(meta)+'</div>';
+    if(flagged) html += '<div class="text-xs mt-8" style="color:var(--red);">'+a.issues.map(s=>"⚠ "+esc(s)).join(" &nbsp;")+'</div>';
+    html += '</div>';
+    html += '<span class="audit-badge '+(flagged?"badge-warn":"badge-ok")+'">'+(flagged?"⚠":"✓")+'</span>';
+    html += '</div>';
+    // Editable detail
+    html += '<div class="ev-detail" id="ev-detail-'+i+'">';
+    html += '<div class="field-row"><div class="field"><label>Name</label><input type="text" value="'+escAttr(ev.name||"")+'" onchange="updEv('+i+\',\'name\',this.value)"></div>';
+    html += '<div class="field"><label>Type</label><select onchange="updEv('+i+\',\'type\',this.value)"><option '+(ev.type==="event"?"selected":"")+'>event</option><option '+(ev.type==="social"?"selected":"")+'>social</option><option '+(ev.type==="meeting"?"selected":"")+'>meeting</option></select></div></div>';
+    html += '<div class="field-row-3"><div class="field"><label>Date</label><input type="text" value="'+escAttr(ev.date||"")+'" onchange="updEv('+i+\',\'date\',this.value)"></div>';
+    html += '<div class="field"><label>Day of Week</label><input type="text" value="'+escAttr(ev.dayOfWeek||"")+'" onchange="updEv('+i+\',\'dayOfWeek\',this.value)"></div>';
+    html += '<div class="field"><label>Time</label><input type="text" value="'+escAttr(ev.time||"")+'" onchange="updEv('+i+\',\'time\',this.value)"></div></div>';
+    html += '<div class="field-row-3"><div class="field"><label>Place</label><input type="text" value="'+escAttr(ev.place||"")+'" onchange="updEv('+i+\',\'place\',this.value)"></div>';
+    html += '<div class="field"><label>Price</label><input type="text" value="'+escAttr(ev.price||"")+'" onchange="updEv('+i+\',\'price\',this.value)"></div>';
+    html += '<div class="field"><label>Month #</label><input type="text" value="'+(ev.month||"")+'" onchange="updEv('+i+\',\'month\',parseInt(this.value))"></div></div>';
+    html += '<div class="field"><label>Blurb</label><textarea rows="2" onchange="updEv('+i+\',\'blurb\',this.value)">'+esc(ev.blurb||"")+'</textarea></div>';
+    html += '<div class="field-row"><div class="field"><label>Flyer Tagline</label><input type="text" value="'+escAttr(ev.flyerTagline||"")+'" onchange="updEv('+i+\',\'flyerTagline\',this.value)"></div>';
+    html += '<div class="field"><label>Flyer CTA</label><input type="text" value="'+escAttr(ev.flyerCTA||"")+'" onchange="updEv('+i+\',\'flyerCTA\',this.value)"></div></div>';
+    html += '<div class="field-row"><div class="field"><label>Announcement Date</label><input type="text" value="'+escAttr(ev.announcement_date||"")+'" onchange="updEv('+i+\',\'announcement_date\',this.value)"></div>';
+    html += '<div class="field"><label>Reminder Date</label><input type="text" value="'+escAttr(ev.reminder_date||"")+'" onchange="updEv('+i+\',\'reminder_date\',this.value)"></div></div>';
+    html += '</div></div>';
+  });
+  el.innerHTML = html;
+}
+
+function toggleEvent(i) {
+  const d = $("ev-detail-"+i);
+  d.classList.toggle("open");
+}
+
+function updEv(i, field, val) {
+  planData.events[i][field] = val;
+  runAudit();
+  renderAuditSummary();
+  // Re-render just the badge for this event
+  const a = auditResults[i];
+  const card = $("ev-card-"+i);
+  if(a.issues.length>0) card.classList.add("flagged"); else card.classList.remove("flagged");
+}
+
+function updateField(field, val) { planData[field] = val; }
+
+function renderSettings() {
+  $("ed-greeting").value = planData.greeting || "";
+  $("ed-closing").value = planData.closing || "";
+  const rc = $("recurring-fields");
+  let html = "";
+  (planData.recurring||[]).forEach((r,i) => {
+    html += '<div class="field-row mt-8"><div class="field"><label>'+esc(r.name)+' — Days</label><input type="text" value="'+escAttr(r.days)+'" onchange="planData.recurring['+i+'].days=this.value"></div>';
+    html += '<div class="field"><label>Time</label><input type="text" value="'+escAttr(r.time)+'" onchange="planData.recurring['+i+'].time=this.value"></div></div>';
+    html += '<div class="field"><label>Description</label><textarea rows="2" onchange="planData.recurring['+i+'].description=this.value">'+esc(r.description||"")+'</textarea></div>';
+  });
+  rc.innerHTML = html;
+}
+
+function downloadJSON() {
+  const blob = new Blob([JSON.stringify(planData,null,2)],{type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href=url; a.download="thames-comms-plan.json"; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════════════════════
+//  RENDER TAB
+// ═══════════════════════════════════════════
+function getMonths() {
+  const s = new Set();
+  planData.events.forEach(ev => { if(ev.month) s.add(ev.month); });
+  return [...s].sort((a,b)=>a-b);
+}
+
+function getMonthEvents(m) { return planData.events.filter(ev=>ev.month===m); }
+
+function renderRenderTab() {
+  const months = getMonths();
+  // Monthly newsletter cards
+  let mhtml = "";
+  months.forEach(m => {
+    const n = getMonthEvents(m).length;
+    mhtml += '<div class="card flex-between"><div><div class="serif" style="font-size:16px;">'+MNAMES[m]+' Newsletter</div><div class="text-xs opacity-60">'+n+' events</div></div>';
+    mhtml += '<button class="btn btn-outline btn-sm" onclick="renderNewsletter('+m+')">Generate</button></div>';
+  });
+  $("month-render-cards").innerHTML = mhtml;
+
+  // Flyer cards
+  let fhtml = "";
+  planData.events.forEach((ev,i) => {
+    fhtml += '<div class="card flex-between"><div><div class="serif" style="font-size:15px;">'+esc(ev.name)+'</div>';
+    fhtml += '<div class="text-xs text-gold">'+(ev.dayOfWeek||"")+", "+(ev.date||"")+" • "+(ev.time||"")+'</div></div>';
+    fhtml += '<button class="btn btn-outline btn-sm" onclick="renderFlyer('+i+')">Flyer</button></div>';
+  });
+  $("flyer-render-cards").innerHTML = fhtml;
+}
+
+// ═══════════════════════════════════════════
+//  CANVAS RENDERERS — deterministic from JSON
+// ═══════════════════════════════════════════
+function wrapText(ctx,text,x,y,mw,lh,align,lx) {
+  const words=text.split(" "); let line="",cy=y;
+  const dx=align==="left"?(lx||x):x;
+  ctx.textAlign=align||"center";
+  for(let i=0;i<words.length;i++) {
+    const t=line+words[i]+" ";
+    if(ctx.measureText(t).width>mw&&i>0){ctx.fillText(line.trim(),dx,cy);line=words[i]+" ";cy+=lh;}
+    else line=t;
+  }
+  ctx.fillText(line.trim(),dx,cy);
+  return cy+lh;
+}
+
+function drawDivider(ctx,y,cx){
+  cx=cx||540; ctx.strokeStyle="#c9a84c"; ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(cx-120,y);ctx.lineTo(cx+120,y);ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,y,3,0,Math.PI*2);ctx.fillStyle="#c9a84c";ctx.fill();
+}
+
+function fmtDate(ev) {
+  if(!ev.date) return ev.dayOfWeek||"";
+  const dt=new Date(ev.date+"T12:00:00");
+  const m=MNAMES[dt.getMonth()+1]; const d=dt.getDate();
+  let s=(ev.dayOfWeek||"")+", "+m+" "+d;
+  if(ev.endDate){const e=new Date(ev.endDate+"T12:00:00");s+=" – "+MNAMES[e.getMonth()+1]+" "+e.getDate();}
+  return s;
+}
+
+function metaLine(ev) { return [fmtDate(ev),ev.time,ev.place,ev.price].filter(Boolean).join("  •  "); }
+
+// ── BLAST ──
+function renderBlast() {
+  showPreviewLoading("Rendering blast...");
+  setTimeout(()=>{
+    try {
+      const months=getMonths();
+      const evCount=planData.events.length;
+      const estH=300+100+280+months.reduce((s,m)=>s+70+getMonthEvents(m).length*130,0)+250;
+      const C=document.createElement("canvas"); C.width=1080; C.height=Math.max(estH,2000);
+      const ctx=C.getContext("2d");
+      const W=1080;
+
+      // Background
+      ctx.fillStyle="#f5f0e8"; ctx.fillRect(0,0,W,C.height);
+
+      // Header
+      ctx.fillStyle="#1a2744"; ctx.fillRect(0,0,W,240);
+      ctx.fillStyle="#c9a84c"; ctx.font="700 48px 'Cormorant Garamond',Georgia,serif"; ctx.textAlign="center";
+      ctx.fillText("THE THAMES CLUB",540,80);
+      ctx.font="italic 18px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="rgba(245,240,232,0.7)";
+      ctx.fillText("Est. 1869  •  Connecticut's Oldest Private Social Club",540,115);
+      ctx.strokeStyle="#c9a84c"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(180,138); ctx.lineTo(900,138); ctx.stroke();
+      ctx.fillStyle="#f5f0e8"; ctx.font="500 36px 'Cormorant Garamond',Georgia,serif";
+      ctx.fillText("Spring 2026",540,175);
+      ctx.font="italic 22px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="rgba(245,240,232,0.7)";
+      ctx.fillText(months.map(m=>MNAMES[m]).join("  •  "),540,210);
+
+      let y=270;
+
+      // Greeting
+      ctx.font="300 20px 'Inter','Helvetica Neue',sans-serif"; ctx.fillStyle="#1a2744";
+      y=wrapText(ctx,planData.greeting||"",540,y,900,30,"left",90);
+      y+=30;
+
+      // Recurring block
+      const rec=planData.recurring||[];
+      const boxTop=y;
+      ctx.fillStyle="#1a2744";
+      // Measure first
+      let iy=boxTop+60+rec.length*100;
+      ctx.fillRect(60,boxTop,960,iy-boxTop+20);
+
+      iy=boxTop+22;
+      ctx.fillStyle="#c9a84c"; ctx.font="600 26px 'Cormorant Garamond',Georgia,serif"; ctx.textAlign="center";
+      ctx.fillText("WEEKLY LEAGUE BOWLING",540,iy); iy+=38;
+      rec.forEach((r,ri)=>{
+        ctx.fillStyle="#f5f0e8"; ctx.font="600 22px 'Cormorant Garamond',Georgia,serif";
+        ctx.fillText(r.name,540,iy); iy+=30;
+        ctx.font="300 18px 'Inter',sans-serif"; ctx.fillStyle="rgba(245,240,232,0.78)";
+        ctx.fillText(r.days+"  •  "+r.time,540,iy); iy+=26;
+        if(r.description){ctx.font="300 16px 'Inter',sans-serif";ctx.fillStyle="rgba(245,240,232,0.7)";
+          iy=wrapText(ctx,r.description,540,iy,860,22,"center");}
+        iy+=14;
+        if(ri<rec.length-1){ctx.strokeStyle="#c9a84c";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(200,iy);ctx.lineTo(880,iy);ctx.stroke();iy+=14;}
+      });
+      const boxBot=iy+12;
+      // Redraw box exact
+      ctx.fillStyle="#1a2744"; ctx.fillRect(60,boxTop,960,boxBot-boxTop);
+      iy=boxTop+22;
+      ctx.fillStyle="#c9a84c"; ctx.font="600 26px 'Cormorant Garamond',Georgia,serif"; ctx.textAlign="center";
+      ctx.fillText("WEEKLY LEAGUE BOWLING",540,iy); iy+=38;
+      rec.forEach((r,ri)=>{
+        ctx.fillStyle="#f5f0e8"; ctx.font="600 22px 'Cormorant Garamond',Georgia,serif";
+        ctx.fillText(r.name,540,iy); iy+=30;
+        ctx.font="300 18px 'Inter',sans-serif"; ctx.fillStyle="rgba(245,240,232,0.78)";
+        ctx.fillText(r.days+"  •  "+r.time,540,iy); iy+=26;
+        if(r.description){ctx.font="300 16px 'Inter',sans-serif";ctx.fillStyle="rgba(245,240,232,0.7)";
+          iy=wrapText(ctx,r.description,540,iy,860,22,"center");}
+        iy+=14;
+        if(ri<rec.length-1){ctx.strokeStyle="#c9a84c";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(200,iy);ctx.lineTo(880,iy);ctx.stroke();iy+=14;}
+      });
+      ctx.strokeStyle="#c9a84c"; ctx.lineWidth=2; ctx.strokeRect(60,boxTop,960,boxBot-boxTop);
+      y=boxBot+30;
+
+      // Months
+      months.forEach(m=>{
+        const evts=getMonthEvents(m);
+        ctx.fillStyle="#1a2744"; ctx.fillRect(0,y,W,52);
+        ctx.fillStyle="#c9a84c"; ctx.font="600 28px 'Cormorant Garamond',Georgia,serif"; ctx.textAlign="center";
+        ctx.fillText((MNAMES[m]+" 2026").toUpperCase(),540,y+35); y+=70;
+
+        evts.forEach(ev=>{
+          ctx.strokeStyle="#c9a84c"; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(90,y); ctx.lineTo(990,y); ctx.stroke(); y+=22;
+          ctx.font="600 24px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="#1a2744"; ctx.textAlign="left";
+          ctx.fillText(ev.name||"",90,y); y+=30;
+          ctx.font="600 16px 'Inter',sans-serif"; ctx.fillStyle="#a8893d";
+          ctx.fillText(metaLine(ev),90,y); y+=24;
+          if(ev.blurb){ctx.font="300 17px 'Inter',sans-serif";ctx.fillStyle="#1a2744";
+            y=wrapText(ctx,ev.blurb,540,y,900,24,"left",90);}
+          y+=18;
+        });
+        y+=15;
+      });
+
+      // Closing
+      ctx.strokeStyle="#c9a84c"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(180,y); ctx.lineTo(880,y); ctx.stroke(); y+=30;
+      ctx.font="italic 20px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="#1a2744"; ctx.textAlign="center";
+      y=wrapText(ctx,planData.closing||"",540,y,800,28,"center"); y+=20;
+      ctx.font="600 22px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="#c9a84c";
+      ctx.fillText("Reserve & Inquire",540,y); y+=32;
+      ctx.font="300 18px 'Inter',sans-serif"; ctx.fillStyle="#1a2744";
+      ctx.fillText("thamesclub.nl@gmail.com  •  959-264-2733",540,y); y+=60;
+      ctx.font="italic 14px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="rgba(26,39,68,0.5)";
+      ctx.fillText("290 State Street  •  New London, CT  •  thamesclub.nl@gmail.com  •  959-264-2733",540,y); y+=40;
+
+      // Trim
+      const trimmed=document.createElement("canvas"); trimmed.width=W; trimmed.height=Math.min(y,C.height);
+      trimmed.getContext("2d").drawImage(C,0,0);
+      currentCanvas=trimmed; currentTitle="Thames_Club_Blast_Spring2026";
+      showPreviewResult();
+    } catch(e) { $("global-err").textContent="Render error: "+e.message; $("global-err").classList.remove("hidden"); }
+  },50);
+}
+
+// ── MONTHLY NEWSLETTER ──
+function renderNewsletter(month) {
+  showPreviewLoading("Rendering "+MNAMES[month]+" newsletter...");
+  setTimeout(()=>{
+    try {
+      const evts=getMonthEvents(month);
+      const estH=Math.max(800, 350+evts.length*160+200);
+      const C=document.createElement("canvas"); C.width=1080; C.height=estH;
+      const ctx=C.getContext("2d"); const W=1080;
+
+      ctx.fillStyle="#f5f0e8"; ctx.fillRect(0,0,W,C.height);
+      // Header
+      ctx.fillStyle="#1a2744"; ctx.fillRect(0,0,W,220);
+      ctx.fillStyle="#c9a84c"; ctx.font="700 42px 'Cormorant Garamond',Georgia,serif"; ctx.textAlign="center";
+      ctx.fillText("THE THAMES CLUB",540,70);
+      ctx.font="italic 18px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="rgba(245,240,232,0.7)";
+      ctx.fillText("Est. 1869  •  Connecticut's Oldest Private Social Club",540,105);
+      ctx.strokeStyle="#c9a84c"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(200,130); ctx.lineTo(880,130); ctx.stroke();
+      ctx.fillStyle="#f5f0e8"; ctx.font="500 32px 'Cormorant Garamond',Georgia,serif";
+      ctx.fillText(MNAMES[month]+" 2026",540,178);
+
+      let y=255;
+      // Greeting
+      ctx.font="300 20px 'Inter',sans-serif"; ctx.fillStyle="#1a2744";
+      y=wrapText(ctx,planData.greeting||"",540,y,900,30,"left",90); y+=20;
+
+      // Events
+      evts.forEach(ev=>{
+        ctx.strokeStyle="#c9a84c"; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(90,y); ctx.lineTo(990,y); ctx.stroke(); y+=28;
+        ctx.font="600 26px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="#1a2744"; ctx.textAlign="left";
+        ctx.fillText(ev.name||"",90,y); y+=32;
+        ctx.font="500 17px 'Inter',sans-serif"; ctx.fillStyle="#a8893d";
+        ctx.fillText(metaLine(ev),90,y); y+=26;
+        if(ev.blurb){ctx.font="300 18px 'Inter',sans-serif"; ctx.fillStyle="#1a2744";
+          y=wrapText(ctx,ev.blurb,540,y,900,26,"left",90);}
+        y+=22;
+      });
+
+      // Closing
+      y+=10;
+      ctx.strokeStyle="#c9a84c"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(200,y); ctx.lineTo(880,y); ctx.stroke(); y+=30;
+      ctx.font="italic 20px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="#1a2744"; ctx.textAlign="center";
+      y=wrapText(ctx,planData.closing||"",540,y,800,28,"center"); y+=40;
+      ctx.font="italic 14px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="rgba(26,39,68,0.5)";
+      ctx.fillText("290 State Street  •  New London, CT  •  thamesclub.nl@gmail.com  •  959-264-2733",540,y); y+=40;
+
+      const trimmed=document.createElement("canvas"); trimmed.width=W; trimmed.height=Math.min(y,C.height);
+      trimmed.getContext("2d").drawImage(C,0,0);
+      currentCanvas=trimmed; currentTitle="Thames_Club_Newsletter_"+MNAMES[month]+"_2026";
+      showPreviewResult();
+    } catch(e) { $("global-err").textContent=e.message; $("global-err").classList.remove("hidden"); }
+  },50);
+}
+
+// ── INDIVIDUAL FLYER ──
+function renderFlyer(idx) {
+  showPreviewLoading("Rendering flyer...");
+  setTimeout(()=>{
+    try {
+      const ev=planData.events[idx];
+      const C=document.createElement("canvas"); C.width=1080; C.height=1350;
+      const ctx=C.getContext("2d");
+
+      ctx.fillStyle="#1a2744"; ctx.fillRect(0,0,1080,1350);
+      // Double border
+      ctx.strokeStyle="#c9a84c"; ctx.lineWidth=3; ctx.strokeRect(40,40,1000,1270); ctx.strokeRect(50,50,980,1250);
+      // Corner accents
+      [[55,55,1,1],[1025,55,-1,1],[55,1295,1,-1],[1025,1295,-1,-1]].forEach(([cx,cy,dx,dy])=>{
+        ctx.save();ctx.translate(cx,cy);ctx.scale(dx,dy);ctx.strokeStyle="#c9a84c";ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(0,30);ctx.lineTo(0,0);ctx.lineTo(30,0);ctx.stroke();
+        ctx.beginPath();ctx.arc(8,8,3,0,Math.PI*2);ctx.fillStyle="#c9a84c";ctx.fill();ctx.restore();
+      });
+
+      // Club name
+      ctx.fillStyle="#c9a84c"; ctx.font="500 22px 'Cormorant Garamond',Georgia,serif"; ctx.textAlign="center";
+      ctx.fillText("THE THAMES CLUB",540,120);
+      ctx.font="italic 15px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="rgba(245,240,232,0.7)";
+      ctx.fillText("Est. 1869  •  New London, Connecticut",540,148);
+      drawDivider(ctx,175);
+
+      // Headline
+      ctx.fillStyle="#f5f0e8"; ctx.font="600 48px 'Cormorant Garamond',Georgia,serif";
+      let y=wrapText(ctx,(ev.name||"EVENT").toUpperCase(),540,240,860,56,"center");
+
+      if(ev.flyerTagline){ctx.font="italic 26px 'Cormorant Garamond',Georgia,serif";ctx.fillStyle="#c9a84c";ctx.textAlign="center";ctx.fillText(ev.flyerTagline,540,y+10);y+=46;}
+
+      drawDivider(ctx,y+10); y+=55;
+
+      // Details
+      ctx.font="500 30px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="#f5f0e8"; ctx.textAlign="center";
+      ctx.fillText(fmtDate(ev),540,y); y+=45;
+      ctx.font="300 26px 'Inter',sans-serif";
+      if(ev.time){ctx.fillText(ev.time,540,y); y+=40;}
+      if(ev.place){ctx.fillStyle="#c9a84c";ctx.fillText(ev.place,540,y); y+=40;}
+      if(ev.price){ctx.fillStyle="#f5f0e8";ctx.fillText(ev.price,540,y); y+=40;}
+
+      y+=10; drawDivider(ctx,y); y+=50;
+
+      // Blurb
+      if(ev.blurb){ctx.font="300 22px 'Inter',sans-serif";ctx.fillStyle="rgba(245,240,232,0.9)";
+        y=wrapText(ctx,ev.blurb,540,y,780,32,"center");}
+      y+=30; drawDivider(ctx,y); y+=50;
+
+      // CTA
+      if(ev.flyerCTA){ctx.font="600 28px 'Cormorant Garamond',Georgia,serif";ctx.fillStyle="#c9a84c";ctx.textAlign="center";ctx.fillText(ev.flyerCTA,540,y);y+=45;}
+      ctx.font="300 20px 'Inter',sans-serif"; ctx.fillStyle="rgba(245,240,232,0.8)";
+      ctx.fillText("thamesclub.nl@gmail.com  •  959-264-2733",540,y);
+
+      // Footer
+      ctx.font="italic 14px 'Cormorant Garamond',Georgia,serif"; ctx.fillStyle="rgba(245,240,232,0.5)";
+      ctx.fillText("290 State Street  •  New London, CT  •  thamesclub.nl@gmail.com  •  959-264-2733",540,1270);
+
+      currentCanvas=C; currentTitle="Thames_Club_Flyer_"+(ev.name||"Event").replace(/[^a-zA-Z0-9]/g,"_");
+      showPreviewResult();
+    } catch(e) { $("global-err").textContent=e.message; $("global-err").classList.remove("hidden"); }
+  },50);
+}
+
+// ═══════════════════════════════════════════
+//  PREVIEW HELPERS
+// ═══════════════════════════════════════════
+function showPreviewLoading(msg) {
+  $("preview-section").classList.remove("hidden");
+  $("preview-loading").classList.remove("hidden");
+  $("preview-msg").textContent=msg;
+  $("preview-wrap").innerHTML="";
+}
+function showPreviewResult() {
+  $("preview-loading").classList.add("hidden");
+  const wrap=$("preview-wrap"); wrap.innerHTML="";
+  if(currentCanvas){
+    const d=document.createElement("canvas"); d.width=currentCanvas.width; d.height=currentCanvas.height;
+    d.getContext("2d").drawImage(currentCanvas,0,0);
+    d.style.maxWidth="100%"; d.style.height="auto"; d.style.borderRadius="4px";
+    wrap.appendChild(d);
+  }
+  // Scroll to preview
+  $("preview-section").scrollIntoView({behavior:"smooth"});
+}
+function downloadPreview() {
+  if(!currentCanvas) return;
+  const a=document.createElement("a"); a.download=currentTitle+".png"; a.href=currentCanvas.toDataURL("image/png"); a.click();
+}
+
+// ═══════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════
+function esc(s){if(!s)return"";const d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+function escAttr(s){return(s||"").replace(/"/g,"&quot;");}
+
+checkAuth();
+</script>
+</body>
+</html>
